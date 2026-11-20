@@ -18,7 +18,7 @@ dependencies:
     rev: 3eb6afe  # branch: develop
   hpdcache:
     git: "https://github.com/MZarinnal/cv-hpdcache.git"
-    rev: openhw-master-candidate-64
+    rev: openhw-main-64
     pass_targets: ["hpdcache_axi", "hpdcache_tc_sram"]
   obi:
     git: "https://github.com/pulp-platform/obi.git"
