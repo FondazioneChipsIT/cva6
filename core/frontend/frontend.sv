@@ -609,6 +609,8 @@ module frontend
       kill_req_q <= '0;
       fetchbuf_windex_q <= '0;
       fetchbuf_w_q <= '0;
+      // Reset to a constant: an async reset to vaddr_d (as in #3331) makes
+      // FPGA tools infer untimed latches (Vivado *_LDC). Intent to be confirmed upstream.
       vaddr_q <= '0;
     end else begin
       if (ypb_a_state_q == TRANSPARENT) begin
