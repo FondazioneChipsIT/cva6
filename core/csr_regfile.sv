@@ -409,7 +409,7 @@ module csr_regfile
           if (CVA6Cfg.RVZiCfiSS) begin
             if (priv_lvl_o != riscv::PRIV_LVL_M && menv_sse_q == 1'b0)  // Read attempts in privilege modes less than M
               read_access_exception = 1'b1;
-            else if (priv_lvl_o == riscv::PRIV_LVL_U && senv_sse_q == 1'b0)  // Read attempts in U mode
+            else if (priv_lvl_o == riscv::PRIV_LVL_U && !v_q && senv_sse_q == 1'b0)  // Read attempts in U mode
               read_access_exception = 1'b1;
             else if (CVA6Cfg.RVH) begin
               if (priv_lvl_o == riscv::PRIV_LVL_S && v_q && henv_sse_q == 1'b0)  // Read attempts in VS mode
@@ -1146,7 +1146,7 @@ module csr_regfile
           if (CVA6Cfg.RVZiCfiSS) begin
             if (priv_lvl_o != riscv::PRIV_LVL_M && menv_sse_q == 1'b0)  // Write attempts in privilege modes less than M
               update_access_exception = 1'b1;
-            else if (priv_lvl_o == riscv::PRIV_LVL_U && senv_sse_q == 1'b0)  // Write attempts in U mode 
+            else if (priv_lvl_o == riscv::PRIV_LVL_U && !v_q && senv_sse_q == 1'b0)  // Write attempts in U mode 
               update_access_exception = 1'b1;
             else if (CVA6Cfg.RVH) begin
               if (priv_lvl_o == riscv::PRIV_LVL_S && v_q && henv_sse_q == 1'b0)  // Write attempts in VS mode
