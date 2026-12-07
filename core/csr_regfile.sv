@@ -1408,7 +1408,8 @@ module csr_regfile
                (1 << riscv::ENV_CALL_UMODE) |
                (1 << riscv::INSTR_PAGE_FAULT) |
                (1 << riscv::LOAD_PAGE_FAULT) |
-               (1 << riscv::STORE_PAGE_FAULT);
+               (1 << riscv::STORE_PAGE_FAULT) |
+               ((CVA6Cfg.RVZiCfiLP || CVA6Cfg.RVZiCfiSS ? 1 : 0) << riscv::SOFTWARE_CHECK);
             hedeleg_d = (hedeleg_q & ~mask) | (csr_wdata & mask);
           end else begin
             update_access_exception = 1'b1;
@@ -1571,7 +1572,8 @@ module csr_regfile
                              ((CVA6Cfg.RVH ? 1 : 0)  << riscv::INSTR_GUEST_PAGE_FAULT) |
                              ((CVA6Cfg.RVH ? 1 : 0)  << riscv::LOAD_GUEST_PAGE_FAULT) |
                              ((CVA6Cfg.RVH ? 1 : 0)  << riscv::VIRTUAL_INSTRUCTION) |
-                             ((CVA6Cfg.RVH ? 1 : 0)  << riscv::STORE_GUEST_PAGE_FAULT);
+                             ((CVA6Cfg.RVH ? 1 : 0)  << riscv::STORE_GUEST_PAGE_FAULT) |
+                             ((CVA6Cfg.RVZiCfiLP || CVA6Cfg.RVZiCfiSS ? 1 : 0) << riscv::SOFTWARE_CHECK);
             medeleg_d = (medeleg_q & ~mask) | (csr_wdata & mask);
           end else begin
             update_access_exception = 1'b1;
