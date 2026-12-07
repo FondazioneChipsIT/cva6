@@ -72,6 +72,8 @@ module cva6_mmu
     input logic vs_sum_i,
     input logic mxr_i,
     input logic vmxr_i,
+    input logic menv_sse_i,
+    input logic henv_sse_i,
     input logic hlvx_inst_i,
     input logic hs_ld_st_inst_i,
     // input logic flag_mprv_i,
@@ -342,6 +344,8 @@ module cva6_mmu
       .hgatp_ppn_i,
       .mxr_i,
       .vmxr_i,
+      .menv_sse_i,
+      .henv_sse_i,
 
       // Performance counters
       .shared_tlb_miss_o(shared_tlb_miss),  //open for now
@@ -581,8 +585,23 @@ module cva6_mmu
         // virtual memory based exceptions are PAGE_FAULTS
         // physical memory based exceptions are ACCESS_FAULTS (PMA/PMP)
 
+        // Zicfiss: xwr=010 cached while xenvcfg.SSE was set is reserved once it is cleared
+        if (CVA6Cfg.RVZiCfiSS && en_ld_st_translation_i && !(ld_st_v_i ? henv_sse_i : menv_sse_i) &&
+            !dtlb_pte_q.r && dtlb_pte_q.w && !dtlb_pte_q.x) begin
+          lsu_exception_o.cause = (lsu_is_store_q || instr_is_ss_q) ?
+              riscv::STORE_PAGE_FAULT : riscv::LOAD_PAGE_FAULT;
+          lsu_exception_o.valid = 1'b1;
+          if (CVA6Cfg.TvalEn)
+            lsu_exception_o.tval = {
+              {CVA6Cfg.XLEN - CVA6Cfg.VLEN{lsu_vaddr_q[CVA6Cfg.VLEN-1]}}, lsu_vaddr_q
+            };
+          if (CVA6Cfg.RVH) begin
+            lsu_exception_o.tval2 = '0;
+            lsu_exception_o.tinst = lsu_tinst_q;
+            lsu_exception_o.gva   = ld_st_v_i;
+          end
         // Zicfiss: SS access to a non-SS page (xwr!=010). Read-only -> page-fault (CoW), else access-fault.
-        if (CVA6Cfg.RVZiCfiSS && instr_is_ss_q &&
+        end else if (CVA6Cfg.RVZiCfiSS && instr_is_ss_q &&
             !(!dtlb_pte_q.r && dtlb_pte_q.w && !dtlb_pte_q.x)) begin
           lsu_exception_o.cause = (dtlb_pte_q.r && !dtlb_pte_q.w && !dtlb_pte_q.x) ?
               riscv::STORE_PAGE_FAULT : riscv::ST_ACCESS_FAULT;

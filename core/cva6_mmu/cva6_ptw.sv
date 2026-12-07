@@ -78,6 +78,8 @@ module cva6_ptw
     input logic [CVA6Cfg.PPNW-1:0] hgatp_ppn_i,  // ppn from hgatp
     input logic                    mxr_i,
     input logic                    vmxr_i,
+    input logic                    menv_sse_i,
+    input logic                    henv_sse_i,
 
     // Performance counters
     output logic shared_tlb_miss_o,
@@ -99,6 +101,9 @@ module cva6_ptw
   // register to perform context switch between stages
   pte_cva6_t gpte_q, gpte_d;
   assign pte = pte_cva6_t'(data_rdata_q);
+
+  // Zicfiss: xwr = 010 is a shadow stack page only at the S/VS-stage and when xenvcfg.SSE = 1
+  logic is_ss_pte, is_ss_access;
 
   enum logic [2:0] {
     IDLE,
@@ -128,6 +133,11 @@ module cva6_ptw
 
   // is this an instruction page table walk?
   logic is_instr_ptw_q, is_instr_ptw_n;
+
+  assign is_ss_pte = CVA6Cfg.RVZiCfiSS && (!CVA6Cfg.RVH || ptw_stage_q == S_STAGE) &&
+                     (ld_st_v_i ? henv_sse_i : menv_sse_i) && !pte.r && pte.w && !pte.x;
+  assign is_ss_access = CVA6Cfg.RVZiCfiSS && instr_is_ss_i && !is_instr_ptw_q &&
+                        (!CVA6Cfg.RVH || ptw_stage_q == S_STAGE);
   logic global_mapping_q, global_mapping_n;
   // latched tag signal
   logic tag_valid_n, tag_valid_q;
@@ -411,12 +421,12 @@ module cva6_ptw
           // remains reserved, r=0,w=1,x=0 is a valid SS page and must not be caught here for non-SS stores
           // as those are routed to access-fault below), or if SS instruction accesses a read-only page
           // (r = 1, w = 0, x = 0) raise page-fault (supports COW)
-          if (!pte.v || (!pte.r && pte.w && (!CVA6Cfg.RVZiCfiSS || pte.x) && !instr_is_ss_i) || ((CVA6Cfg.RVZiCfiSS && instr_is_ss_i) && pte.r && !pte.w && !pte.x) || (|pte.reserved && CVA6Cfg.XLEN == 64))
+          if (!pte.v || (!pte.r && pte.w && !is_ss_pte) || (is_ss_access && pte.r && !pte.w && !pte.x) || (|pte.reserved && CVA6Cfg.XLEN == 64))
             state_d = PROPAGATE_ERROR;
           // (pte.r || pte.x) targets only standard leaf PTEs; intermediate PTEs (xwr=000) and SS
           // leaf PTEs (xwr=010) both have r=0 x=0 so neither triggers the access-fault here.
           // Non-SS store/AMO to an SS page (xwr=010) also raises access-fault.
-          else if ((CVA6Cfg.RVZiCfiSS && instr_is_ss_i && (pte.r || pte.x)) || (!instr_is_ss_i && lsu_is_store_i && !pte.r && pte.w && !pte.x))
+          else if ((is_ss_access && (pte.r || pte.x)) || (!instr_is_ss_i && lsu_is_store_i && is_ss_pte))
             state_d = PROPAGATE_ACCESS_ERROR;
           // -----------
           // Valid PTE
@@ -424,7 +434,7 @@ module cva6_ptw
           else begin
             state_d = LATENCY;
             // it is a valid PTE if pte.r = 1 or pte.x = 1, or if it is an SS page (r = 0, w = 1, x = 0) accessed by an SS instruction
-            if (pte.r || pte.x || (CVA6Cfg.RVZiCfiSS && !pte.r && pte.w && !pte.x)) begin
+            if (pte.r || pte.x || is_ss_pte) begin
               if (CVA6Cfg.RVH) begin
                 case (ptw_stage_q)
                   S_STAGE: begin
@@ -481,7 +491,7 @@ module cva6_ptw
                 if (
                   (pte.a && ((pte.r && !hlvx_inst_i) || (pte.x && (mxr_i || hlvx_inst_i || (ptw_stage_q == S_STAGE && vmxr_i && ld_st_v_i && CVA6Cfg.RVH)))
                     // SS instruction accessing an SS page (r = 0, w = 1, x = 0) is permitted for both reads and stores
-                    || (CVA6Cfg.RVZiCfiSS && !pte.r && pte.w && !pte.x)))
+                    || is_ss_pte))
                     // Request is a store: perform some additional checks
                     // If the request was a store and the page is not write-able, raise an error
                     // the same applies if the dirty flag is not set
