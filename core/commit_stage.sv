@@ -228,7 +228,9 @@ module commit_stage
         if (CVA6Cfg.RVZiCfiSS)
           if (commit_instr_i[0].op == ariane_pkg::SSPUSH || commit_instr_i[0].op == ariane_pkg::SSPOPCHK) begin
             if (!commit_drop_i[0]) begin
-              csr_op_o = commit_instr_i[0].op;
+              // update ssp only in the cycle the sspush store is accepted
+              if (commit_instr_i[0].op != ariane_pkg::SSPUSH || commit_lsu_ready_i)
+                csr_op_o = commit_instr_i[0].op;
               if (!csr_exception_i.valid) begin
                 if (commit_instr_i[0].op == ariane_pkg::SSPUSH)
                   commit_csr_o = commit_lsu_o; // avoid committing sspush csr if the store is waiting
